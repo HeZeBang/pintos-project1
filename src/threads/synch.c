@@ -33,6 +33,10 @@
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 
+static bool lock_compare_priority(const struct list_elem* a, const struct list_elem* b, void *aux);
+static bool sema_compare_priority(const struct list_elem* a, const struct list_elem* b, void *aux);
+
+
 /* Initializes semaphore SEMA to VALUE.  A semaphore is a
    nonnegative integer along with two atomic operators for
    manipulating it:
@@ -185,6 +189,15 @@ lock_init (struct lock *lock)
   sema_init (&lock->semaphore, 1);
 }
 
+/* Compare the priority of two locks */
+bool
+lock_compare_priority(const struct list_elem *a, const struct list_elem *b, void *aux)
+{
+  struct lock *la = list_entry(a, struct lock, elem);
+  struct lock *lb = list_entry(b, struct lock, elem);
+  return la->max_priority > lb->max_priority;
+}
+
 /* Acquires LOCK, sleeping until it becomes available if
    necessary.  The lock must not already be held by the current
    thread.
@@ -197,6 +210,7 @@ void
 lock_acquire (struct lock *lock)
 {
   struct thread* cur_thread = thread_current();
+  struct lock *tmp = lock;
 
   ASSERT (lock != NULL);
   ASSERT (!intr_context ());
@@ -206,11 +220,24 @@ lock_acquire (struct lock *lock)
   if(lock->holder!=NULL&&!thread_mlfqs)
   {
     cur_thread->waiting = lock;
-
+    /*Keep donate until lock's priority bigger*/
+    while(tmp != NULL && cur_thread->priority > tmp->max_priority)
+    {
+      tmp->max_priority = cur_thread->priority;
+      tmp->holder->priority = cur_thread->priority;
+      tmp = tmp->holder->waiting;
+    }
   }
 
   sema_down (&lock->semaphore);
   lock->holder = thread_current ();
+
+  if(!thread_mlfqs)
+  {
+    cur_thread->waiting = NULL;
+    lock->max_priority = cur_thread->priority;
+    list_push_back(&cur_thread->locks,&lock->elem);
+  }
 }
 
 /* Tries to acquires LOCK and returns true if successful or false
@@ -243,6 +270,20 @@ lock_release (struct lock *lock)
 {
   ASSERT (lock != NULL);
   ASSERT (lock_held_by_current_thread (lock));
+
+  /*Delete the lock from thread's locks list*/
+  list_remove(&lock->elem);
+  /*If no more lock, restore old_priority.*/
+  struct thread *cur_thread = lock->holder;
+  int max = cur_thread->priority;
+  cur_thread->priority=cur_thread->old_priority;
+  /*If still hold lock，find highest priority by recurring locks list*/
+  if(!list_empty(&cur_thread->locks))
+  {
+    list_sort(&cur_thread->locks, lock_compare_priority, NULL);
+    max = list_entry(list_front(&cur_thread->locks),struct lock,elem)->max_priority;
+    if(max > cur_thread->priority)  cur_thread->priority = max;
+  }
 
   lock->holder = NULL;
   sema_up (&lock->semaphore);

@@ -381,16 +381,19 @@ thread_set_priority (int new_priority)
   struct thread *t = thread_current();
   
   int old_priority = t->priority;
-  t->priority = new_priority;
+  t->old_priority = new_priority;
   
-  if (t->status == THREAD_RUNNING && old_priority > new_priority)
-  
+  if(list_empty(&t->locks))
+  {
+    t->priority = new_priority;
+    if (t->status == THREAD_RUNNING && old_priority > new_priority)
     {
       thread_yield();
     } else if (t->status == THREAD_READY)
     {
       list_sort(&ready_list, (list_less_func *) &compare_priority, NULL);
     }
+  }
 }
 
 /* Returns the current thread's priority. */
