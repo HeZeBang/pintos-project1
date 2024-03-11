@@ -90,6 +90,12 @@ struct thread
     int priority;                       /* Priority. */
     struct list_elem allelem;           /* List element for all threads list. */
 
+   int64_t sleep_dur;                  /* Sleep duration */
+
+   int old_priority;    /*Gain from denoter*/
+   struct list locks; /*Locks the Thread holds*/
+   struct lock *waiting; /*Thread waits for the lock*/
+
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
 
@@ -116,8 +122,11 @@ void thread_print_stats (void);
 typedef void thread_func (void *aux);
 tid_t thread_create (const char *name, int priority, thread_func *, void *);
 
+bool compare_priority(const struct list_elem *a, const struct list_elem *b, void *aux UNUSED);
+
 void thread_block (void);
 void thread_unblock (struct thread *);
+void thread_sleep_unblock (void);
 
 struct thread *thread_current (void);
 tid_t thread_tid (void);
