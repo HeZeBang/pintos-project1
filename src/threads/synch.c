@@ -33,8 +33,8 @@
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 
-static bool lock_compare_priority(const struct list_elem* a, const struct list_elem* b, void *aux);
-static bool sema_compare_priority(const struct list_elem* a, const struct list_elem* b, void *aux);
+static bool lock_compare_priority(const struct list_elem* a, const struct list_elem* b, void *aux UNUSED);
+static bool cond_compare_priority(const struct list_elem* a, const struct list_elem* b, void *aux UNUSED);
 
 
 /* Initializes semaphore SEMA to VALUE.  A semaphore is a
@@ -73,9 +73,8 @@ sema_down (struct semaphore *sema)
   old_level = intr_disable ();
   while (sema->value == 0) 
     {
-      /*The block queue should be ordered.*/
+      /*The sema waiters should be ordered.*/
       list_insert_ordered(&sema->waiters, &thread_current ()->elem,compare_priority,NULL);
-
       thread_block ();
     }
   sema->value--;
@@ -121,8 +120,14 @@ sema_up (struct semaphore *sema)
 
   old_level = intr_disable ();
   if (!list_empty (&sema->waiters)) 
+  {
+    /*Maybe just call sema_up not lock_release, so unblock need to sort again.*/
+    list_sort (&sema->waiters, compare_priority, NULL);
     thread_unblock (list_entry (list_pop_front (&sema->waiters),
                                 struct thread, elem));
+  }
+
+    
   sema->value++;
   thread_yield();  /*Each time V(t), check if it is the highest priority.*/
   intr_set_level (old_level);
@@ -184,14 +189,13 @@ void
 lock_init (struct lock *lock)
 {
   ASSERT (lock != NULL);
-
   lock->holder = NULL;
   sema_init (&lock->semaphore, 1);
 }
 
 /* Compare the priority of two locks */
 bool
-lock_compare_priority(const struct list_elem *a, const struct list_elem *b, void *aux)
+lock_compare_priority(const struct list_elem *a, const struct list_elem *b, void *aux UNUSED)
 {
   struct lock *la = list_entry(a, struct lock, elem);
   struct lock *lb = list_entry(b, struct lock, elem);
@@ -313,7 +317,9 @@ cond_compare_priority(const struct list_elem *a, const struct list_elem *b, void
 {
   struct semaphore_elem *sa = list_entry(a, struct semaphore_elem, elem);
   struct semaphore_elem *sb = list_entry(b, struct semaphore_elem, elem);
-  return compare_priority(list_front(&sa->semaphore.waiters),list_front(&sb->semaphore.waiters),NULL);
+  struct thread *ta = list_entry(list_front(&sa->semaphore.waiters), struct thread, elem);
+  struct thread *tb = list_entry(list_front(&sb->semaphore.waiters), struct thread, elem);
+  return ta->priority > tb->priority;
 }
 
 /* Initializes condition variable COND.  A condition variable
@@ -358,8 +364,8 @@ cond_wait (struct condition *cond, struct lock *lock)
   ASSERT (lock_held_by_current_thread (lock));
   
   sema_init (&waiter.semaphore, 0);
-  list_insert_ordered(&cond->waiters, &waiter.elem,&cond_compare_priority,NULL);
-  //list_push_back (&cond->waiters, &waiter.elem);
+  //list_insert_ordered(&cond->waiters, &waiter.elem,&cond_compare_priority,NULL);
+  list_push_back (&cond->waiters, &waiter.elem);
   lock_release (lock);
   sema_down (&waiter.semaphore);
   lock_acquire (lock);
@@ -381,8 +387,11 @@ cond_signal (struct condition *cond, struct lock *lock UNUSED)
   ASSERT (lock_held_by_current_thread (lock));
 
   if (!list_empty (&cond->waiters)) 
+  {
+    list_sort(&cond->waiters,cond_compare_priority,NULL);
     sema_up (&list_entry (list_pop_front (&cond->waiters),
-                          struct semaphore_elem, elem)->semaphore);
+                      struct semaphore_elem, elem)->semaphore);
+  }
 }
 
 /* Wakes up all threads, if any, waiting on COND (protected by
