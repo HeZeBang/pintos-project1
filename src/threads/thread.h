@@ -149,6 +149,7 @@ void thread_set_priority (int);
 
 void update_load_avg (void);
 void increase_recent_cpu (void);
+void update_all_priority (void);
 void update_single_priority (struct thread *t);
 void update_single_recent_cpu (struct thread *t);
 void update_cpu_and_priority (void);

@@ -276,7 +276,8 @@ lock_release (struct lock *lock)
   ASSERT (lock_held_by_current_thread (lock));
 
   /*Delete the lock from thread's locks list*/
-  list_remove(&lock->elem);
+  if(!thread_mlfqs)
+    list_remove(&lock->elem);
   /*If no more lock, restore old_priority.*/
   struct thread *cur_thread = lock->holder;
   int max = cur_thread->priority;

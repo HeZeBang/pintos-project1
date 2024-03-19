@@ -204,6 +204,17 @@ thread_create (const char *name, int priority,
   sf->eip = switch_entry;
   sf->ebp = 0;
 
+  if(thread_current() == idle_thread)
+    {
+      t->nice = 0;
+      t->recent_cpu = INT_TO_FIXED_POINT(0);
+    }
+  else
+    {
+      t->nice = thread_current()->nice;
+      t->recent_cpu = thread_current()->recent_cpu;
+    }
+
   /* Add to run queue. */
   thread_unblock (t);
 
@@ -453,7 +464,7 @@ update_single_priority (struct thread *t)
   if(t == idle_thread) return;
   
   // priority = PRI_MAX - (recent_cpu / 4) - (nice * 2)
-  t->priority = FIXED_SUB(INT_TO_FIXED_POINT(PRI_MAX), FIXED_SUB(FIXED_POINT_TO_INT_ZERO(FIXED_DIV_INT(t->recent_cpu, 4)), INT_TO_FIXED_POINT(t->nice * 2)));
+  t->priority = PRI_MAX - FIXED_POINT_TO_INT_ZERO(FIXED_DIV_INT(t->recent_cpu, 4)) - (t->nice * 2);
 
   // overflow protection
   if(t->priority > PRI_MAX) t->priority = PRI_MAX;
@@ -478,6 +489,23 @@ update_cpu_and_priority (void)
     }
 }
 
+/* Update Priorities*/
+void
+update_all_priority (void)
+{
+  ASSERT (intr_context ());
+  
+  struct list_elem *e;
+  for (e = list_begin (&all_list); e != list_end (&all_list);
+       e = list_next (e))
+    {
+      struct thread *t = list_entry (e, struct thread, allelem);
+      if(t == idle_thread) continue;
+      
+      update_single_priority(t);
+    }
+}
+
 /* Sets the current thread's nice value to NICE. */
 void
 thread_set_nice (int nice UNUSED) 
@@ -485,6 +513,7 @@ thread_set_nice (int nice UNUSED)
   struct thread *t = thread_current();
   t->nice = nice;
   update_single_priority(t);
+  // if(t->priority < thread_current()->priority)
   thread_yield();
 }
 
@@ -599,8 +628,6 @@ init_thread (struct thread *t, const char *name, int priority)
   t->old_priority = priority;
   list_init(&t->locks);
   t->waiting = NULL;
-  t->nice = 0;
-  t->recent_cpu = INT_TO_FIXED_POINT(0);
 
   old_level = intr_disable ();
   list_insert_ordered(&all_list, &t->allelem, (list_less_func *) &compare_priority, NULL);

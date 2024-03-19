@@ -185,7 +185,8 @@ timer_interrupt (struct intr_frame *args UNUSED)
           update_cpu_and_priority();
         }
       else if (ticks % 4 == 0)
-        update_single_priority(thread_current());
+        // update_single_priority(thread_current());
+        update_all_priority();
     }
 }
 

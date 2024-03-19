@@ -15,8 +15,9 @@ typedef int32_t fixed_point_t;
 #define FRACTION_PART (1 << FRACTION_BITS)
 
 #define INT_TO_FIXED_POINT(n) (fixed_point_t)((n) * FRACTION_PART)
+#define FIXED_POINT_TO_INT(x) (int)(x / FRACTION_PART)
 // ROUND TO NEAREST
-#define FIXED_POINT_TO_INT_ZERO(x) (x >= 0 ? \
+#define FIXED_POINT_TO_INT_ZERO(x) FIXED_POINT_TO_INT(x >= 0 ? \
           ((x + (1 << (SHIFT_AMOUNT - 1))) >> SHIFT_AMOUNT) \
         : ((x - (1 << (SHIFT_AMOUNT - 1))) >> SHIFT_AMOUNT))
 
