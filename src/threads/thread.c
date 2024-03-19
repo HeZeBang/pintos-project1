@@ -10,6 +10,7 @@
 #include "threads/palloc.h"
 #include "threads/switch.h"
 #include "threads/synch.h"
+#include "threads/fixed-point.h"
 #include "threads/vaddr.h"
 #ifdef USERPROG
 #include "userprog/process.h"
@@ -58,6 +59,9 @@ static unsigned thread_ticks;   /* # of timer ticks since last yield. */
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "-o mlfqs". */
 bool thread_mlfqs;
+
+/* load_avg */
+fixed_point_t load_avg;
 
 static void kernel_thread (thread_func *, void *aux);
 
@@ -108,6 +112,7 @@ thread_start (void)
   /* Create the idle thread. */
   struct semaphore idle_started;
   sema_init (&idle_started, 0);
+  load_avg = INT_TO_FIXED_POINT(0);
   thread_create ("idle", PRI_MIN, idle, &idle_started);
 
   /* Start preemptive thread scheduling. */
@@ -403,35 +408,105 @@ thread_get_priority (void)
   return thread_current ()->priority;
 }
 
+/* Update load_avg */
+void
+update_load_avg (void)
+{
+  ASSERT (intr_context ());
+  
+  int ready_threads = list_size(&ready_list); // count ready
+  if(thread_current() != idle_thread) ready_threads++; // count running
+  
+  // load_avg = (59/60)*load_avg + (1/60)*ready_threads
+  load_avg = FIXED_ADD(FIXED_DIV_INT(FIXED_MUL_INT(load_avg, 59), 60), FIXED_DIV_INT(INT_TO_FIXED_POINT(ready_threads), 60));
+}
+
+
+/* Increase recent_cpu */
+void
+increase_recent_cpu (void)
+{
+  ASSERT (intr_context ());
+  
+  if(thread_current() == idle_thread) return;
+  
+  thread_current()->recent_cpu = FIXED_ADD_INT(thread_current()->recent_cpu, 1);
+}
+
+/* Update recent_cpu */
+void
+update_single_recent_cpu (struct thread *t)
+{
+  ASSERT (intr_context ());
+  
+  if(t == idle_thread) return;
+  
+  // recent_cpu = (2*load_avg)/(2*load_avg + 1) * recent_cpu + nice
+  
+  t->recent_cpu = FIXED_ADD_INT(FIXED_MUL(FIXED_DIV(FIXED_MUL_INT(load_avg, 2), FIXED_ADD_INT(FIXED_MUL_INT(load_avg, 2), 1)), t->recent_cpu), t->nice);
+}
+
+/* Update priority */
+void
+update_single_priority (struct thread *t)
+{
+  if(t == idle_thread) return;
+  
+  // priority = PRI_MAX - (recent_cpu / 4) - (nice * 2)
+  t->priority = FIXED_SUB(INT_TO_FIXED_POINT(PRI_MAX), FIXED_SUB(FIXED_POINT_TO_INT_ZERO(FIXED_DIV_INT(t->recent_cpu, 4)), INT_TO_FIXED_POINT(t->nice * 2)));
+
+  // overflow protection
+  if(t->priority > PRI_MAX) t->priority = PRI_MAX;
+  if(t->priority < PRI_MIN) t->priority = PRI_MIN;
+}
+
+/* Update recent cpu & priority */
+void
+update_cpu_and_priority (void)
+{
+  ASSERT (intr_context ());
+  
+  struct list_elem *e;
+  for (e = list_begin (&all_list); e != list_end (&all_list);
+       e = list_next (e))
+    {
+      struct thread *t = list_entry (e, struct thread, allelem);
+      if(t == idle_thread) continue;
+      
+      update_single_recent_cpu(t);
+      update_single_priority(t);
+    }
+}
+
 /* Sets the current thread's nice value to NICE. */
 void
 thread_set_nice (int nice UNUSED) 
 {
-  /* Not yet implemented. */
+  struct thread *t = thread_current();
+  t->nice = nice;
+  update_single_priority(t);
+  thread_yield();
 }
 
 /* Returns the current thread's nice value. */
 int
 thread_get_nice (void) 
 {
-  /* Not yet implemented. */
-  return 0;
+  return thread_current()->nice;
 }
 
 /* Returns 100 times the system load average. */
 int
 thread_get_load_avg (void) 
 {
-  /* Not yet implemented. */
-  return 0;
+  return FIXED_POINT_TO_INT_ZERO(FIXED_MUL_INT(load_avg, 100));
 }
 
 /* Returns 100 times the current thread's recent_cpu value. */
 int
 thread_get_recent_cpu (void) 
 {
-  /* Not yet implemented. */
-  return 0;
+  return FIXED_POINT_TO_INT_ZERO(FIXED_MUL_INT(thread_current()->recent_cpu, 100));
 }
 
 /* Idle thread.  Executes when no other thread is ready to run.
@@ -524,7 +599,8 @@ init_thread (struct thread *t, const char *name, int priority)
   t->old_priority = priority;
   list_init(&t->locks);
   t->waiting = NULL;
-   
+  t->nice = 0;
+  t->recent_cpu = INT_TO_FIXED_POINT(0);
 
   old_level = intr_disable ();
   list_insert_ordered(&all_list, &t->allelem, (list_less_func *) &compare_priority, NULL);

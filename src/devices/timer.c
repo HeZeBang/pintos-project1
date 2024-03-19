@@ -175,6 +175,18 @@ timer_interrupt (struct intr_frame *args UNUSED)
   ticks++;
   thread_tick ();
   thread_sleep_unblock();
+
+  if(thread_mlfqs)
+    {
+      increase_recent_cpu();
+      if (ticks % TIMER_FREQ == 0) // per second
+        {
+          update_load_avg();
+          update_cpu_and_priority();
+        }
+      else if (ticks % 4 == 0)
+        update_single_priority(thread_current());
+    }
 }
 
 /* Returns true if LOOPS iterations waits for more than one timer

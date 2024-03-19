@@ -4,6 +4,7 @@
 #include <debug.h>
 #include <list.h>
 #include <stdint.h>
+#include "fixed-point.h"
 
 /* States in a thread's life cycle. */
 enum thread_status
@@ -99,6 +100,10 @@ struct thread
     /* Shared between thread.c and synch.c. */
    struct list_elem elem;              /* List element. */
 
+   /* Advanced Scheduler */
+   int nice;                           /* Nice value */
+   fixed_point_t recent_cpu;                     /* Recent CPU value */
+
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -142,6 +147,11 @@ void thread_foreach (thread_action_func *, void *);
 int thread_get_priority (void);
 void thread_set_priority (int);
 
+void update_load_avg (void);
+void increase_recent_cpu (void);
+void update_single_priority (struct thread *t);
+void update_single_recent_cpu (struct thread *t);
+void update_cpu_and_priority (void);
 int thread_get_nice (void);
 void thread_set_nice (int);
 int thread_get_recent_cpu (void);
