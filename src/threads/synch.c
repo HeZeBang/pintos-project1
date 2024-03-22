@@ -277,17 +277,19 @@ lock_release (struct lock *lock)
 
   /*Delete the lock from thread's locks list*/
   if(!thread_mlfqs)
-    list_remove(&lock->elem);
-  /*If no more lock, restore old_priority.*/
-  struct thread *cur_thread = lock->holder;
-  int max = cur_thread->priority;
-  cur_thread->priority=cur_thread->old_priority;
-  /*If still hold lock，find highest priority by recurring locks list*/
-  if(!list_empty(&cur_thread->locks))
   {
-    list_sort(&cur_thread->locks, lock_compare_priority, NULL);
-    max = list_entry(list_front(&cur_thread->locks),struct lock,elem)->max_priority;
-    if(max > cur_thread->priority)  cur_thread->priority = max;
+    list_remove(&lock->elem);
+    /*If no more lock, restore old_priority.*/
+    struct thread *cur_thread = lock->holder;
+    int max = cur_thread->priority;
+    cur_thread->priority=cur_thread->old_priority;
+    /*If still hold lock，find highest priority by recurring locks list*/
+    if(!list_empty(&cur_thread->locks))
+    {
+      list_sort(&cur_thread->locks, lock_compare_priority, NULL);
+      max = list_entry(list_front(&cur_thread->locks),struct lock,elem)->max_priority;
+      if(max > cur_thread->priority)  cur_thread->priority = max;
+    }
   }
 
   lock->holder = NULL;
