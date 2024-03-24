@@ -6,20 +6,10 @@
 
 ---- GROUP ----
 
->> Fill in the names and email addresses of your group members.
-
-FirstName LastName <email@domain.example>
-FirstName LastName <email@domain.example>
-FirstName LastName <email@domain.example>
+Junlei Wu <>
+Zebang He <hezb2023@shanghaitech.edu.cn>
 
 ---- PRELIMINARIES ----
-
->> If you have any preliminary comments on your submission, notes for the
->> TAs, or extra credit, please give them here.
-
->> Please cite any offline or online sources you consulted while
->> preparing your submission, other than the Pintos documentation, course
->> text, lecture notes, and course staff.
 
                  ALARM CLOCK
                  ===========
@@ -30,18 +20,44 @@ FirstName LastName <email@domain.example>
 >> `struct' member, global or static variable, `typedef', or
 >> enumeration.  Identify the purpose of each in 25 words or less.
 
+struct thread
+  {
+    ...
+    int64_t sleep_dur; // Added to log duration of sleeping, 
+                          for being waken up on time.
+    ...
+  }
+
 ---- ALGORITHMS ----
 
 >> A2: Briefly describe what happens in a call to timer_sleep(),
 >> including the effects of the timer interrupt handler.
 
+1. Ensure that the duration is valid.
+2. Assert the interrupt is enabled, making sure that slept threads 
+   can be waken up by the timer interrupt handler.
+3. Disable the interrupt, preventing the unexpected change of time
+   ticks or others.
+4. Set sleep duration and block the thread.
+5. Restore the interrupt level.
+
++. The timer interrupt handler add the ticks every call, decreasing
+   every sleep_dur and check if there's any thread can be unblocked
+   and unblock them.
+
 >> A3: What steps are taken to minimize the amount of time spent in
 >> the timer interrupt handler?
+
+1. Ensure INTR_OFF environment to make iterate accurate and fast.
+2. Iterates first check whether thread is blocked and duration is 
+   valid.
 
 ---- SYNCHRONIZATION ----
 
 >> A4: How are race conditions avoided when multiple threads call
 >> timer_sleep() simultaneously?
+
+By disable the interrupt when 
 
 >> A5: How are race conditions avoided when a timer interrupt occurs
 >> during a call to timer_sleep()?
