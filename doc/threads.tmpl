@@ -200,6 +200,11 @@ So the priority donation should occur in lock_acquire, and return priority shoul
 >> `struct' member, global or static variable, `typedef', or
 >> enumeration.  Identify the purpose of each in 25 words or less.
 
+fixed-point.h : used to calculate fixed-point
+load_avg : store load_avg
+thread->recent_cpu : store recent_cpu
+thread->nice : store nice to adjust the weight of priority
+
 ---- ALGORITHMS ----
 
 >> C2: Suppose threads A, B, and C have nice values 0, 1, and 2.  Each
@@ -210,23 +215,31 @@ So the priority donation should occur in lock_acquire, and return priority shoul
 timer  recent_cpu    priority   thread
 ticks   A   B   C   A   B   C   to run
 -----  --  --  --  --  --  --   ------
- 0
- 4
- 8
-12
-16
-20
-24
-28
-32
-36
+ 0      0   0   0  63  61  59   A
+ 4      4   0   0  59  61  59   B
+ 8      4   5   0  59  57  59   A
+12      8   5   0  55  57  59   C
+16      8   5   4  55  57  57   A
+20     12   5   4  51  57  57   B
+24     12  10   4  51  53  57   C
+28     12  10   8  51  53  55   A
+32     16  10   8  47  53  55   B
+36     16  15   8  47  49  55   C
 
 >> C3: Did any ambiguities in the scheduler specification make values
 >> in the table uncertain?  If so, what rule did you use to resolve
 >> them?  Does this match the behavior of your scheduler?
 
+1. The proority calcutation collides with the priority donation, so we
+   disbled some function while mlfqs is enabled.
+2. The calculation will lead to a real number so we added fixed-point.h
+   to resolve this.
+
 >> C4: How is the way you divided the cost of scheduling between code
 >> inside and outside interrupt context likely to affect performance?
+
+When current thread is not idle thread, we only need to update single
+thread's info, so the cost is low.
 
 ---- RATIONALE ----
 
@@ -235,12 +248,21 @@ ticks   A   B   C   A   B   C   to run
 >> time to work on this part of the project, how might you choose to
 >> refine or improve your design?
 
+Advantages: Used original priority algorithm without donation, stucture
+is clear.
+Disadvantages: We simply update all thread's info every TIME_FREQ ticks,
+maybe we can update in certain 
+
 >> C6: The assignment explains arithmetic for fixed-point math in
 >> detail, but it leaves it open to you to implement it.  Why did you
 >> decide to implement it the way you did?  If you created an
 >> abstraction layer for fixed-point math, that is, an abstract data
 >> type and/or a set of functions or macros to manipulate fixed-point
 >> numbers, why did you do so?  If not, why not?
+
+The real machine's fixed point is also divide a number into 2 parts,
+so we dicided to immutate it. If we packet them into a macro or function,
+we can easily use it.
 
                SURVEY QUESTIONS
                ================
@@ -254,14 +276,23 @@ the quarter.
 >> In your opinion, was this assignment, or any one of the three problems
 >> in it, too easy or too hard?  Did it take too long or too little time?
 
+Propriate.
+
 >> Did you find that working on a particular part of the assignment gave
 >> you greater insight into some aspect of OS design?
+
+In Task 3 we found BSD used a smarter way to define time_costing or 
+emergency thread.
 
 >> Is there some particular fact or hint we should give students in
 >> future quarters to help them solve the problems?  Conversely, did you
 >> find any of our guidance to be misleading?
 
+On the whole, the guidance is clear.
+
 >> Do you have any suggestions for the TAs to more effectively assist
 >> students, either for future quarters or the remaining projects?
+
+Great.
 
 >> Any other comments?
