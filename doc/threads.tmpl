@@ -215,16 +215,16 @@ thread->nice : store nice to adjust the weight of priority
 timer  recent_cpu    priority   thread
 ticks   A   B   C   A   B   C   to run
 -----  --  --  --  --  --  --   ------
- 0      0   0   0  63  61  59   A
- 4      4   0   0  59  61  59   B
- 8      4   5   0  59  57  59   A
-12      8   5   0  55  57  59   C
-16      8   5   4  55  57  57   A
-20     12   5   4  51  57  57   B
-24     12  10   4  51  53  57   C
-28     12  10   8  51  53  55   A
-32     16  10   8  47  53  55   B
-36     16  15   8  47  49  55   C
+ 0      0   0   0  63  61  58   A
+ 4      4   0   0  62  61  59   A
+ 8      8   0   0  61  61  59   B
+12      8   4   0  61  60  59   A
+16     12   4   0  60  60  59   B
+20     12   8   0  60  59  59   A
+24     16   8   0  59  59  59   C
+28     16  12   0  59  59  58   B
+32     16  12   4  59  58  58   A
+36     20  12   4  58  58  58   C
 
 >> C3: Did any ambiguities in the scheduler specification make values
 >> in the table uncertain?  If so, what rule did you use to resolve
