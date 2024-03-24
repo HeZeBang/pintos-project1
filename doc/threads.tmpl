@@ -6,7 +6,7 @@
 
 ---- GROUP ----
 
-Junlei Wu <>
+Junlei Wu <wujl@shanghaitech.edu.cn>
 Zebang He <hezb2023@shanghaitech.edu.cn>
 
 ---- PRELIMINARIES ----
@@ -57,15 +57,22 @@ struct thread
 >> A4: How are race conditions avoided when multiple threads call
 >> timer_sleep() simultaneously?
 
-By disable the interrupt when 
+Since "ASSERT (intr_get_level () == INTR_ON);" and atomic operation here, another call to timer_sleep() can't access critical 
+section until the first thread who enter the section enables interrupt.
 
 >> A5: How are race conditions avoided when a timer interrupt occurs
 >> during a call to timer_sleep()?
+
+Ensure INTR_OFF.
 
 ---- RATIONALE ----
 
 >> A6: Why did you choose this design?  In what ways is it superior to
 >> another design you considered?
+
+The initial design is sort of busy waiting, even a thread is "sleep", it still occupy the CPU, which causes CPU waste.
+Our design is used to avoid this waste by blocking the thread until its sleep time over, thus threads will not occupy CPU during sleeping.
+I didn't think of any other way.
 
              PRIORITY SCHEDULING
              ===================
